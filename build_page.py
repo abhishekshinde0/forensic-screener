@@ -1,4 +1,4 @@
-"""Screen a group of large Indian companies and write docs/data.js. Run every week by GitHub Actions.
+"""Screen a group of large Indian companies and write docs/data.js. Run every weekday by GitHub Actions.
 
 Only group totals are published. A flag invites a question; attached to a name on a web page it
 would read as an accusation, so no company's result is saved, printed or shown.

@@ -26,8 +26,8 @@
 const D = window.DATA, G = D.group; let mine = null;
 const groupText = `${G.companies} large Indian companies`;
 const built = new Date(D.built);
-$("fresh").textContent = `Comparison group: ${groupText}, using their latest annual accounts. Rebuilt ${built.toLocaleDateString("en-GB", { dateStyle: "medium" })}.`;
-if (Date.now() - built > 16 * 864e5) $("fresh").after(h("div", { class: "alert" }, "This page has not been rebuilt for over two weeks, so the automatic update may have stopped."));
+$("fresh").textContent = `Comparison group: ${groupText}, using their latest annual accounts. Rebuilt ${built.toLocaleDateString("en-GB", { dateStyle: "medium" })}; this happens every weekday.`;
+if (Date.now() - built > 5 * 864e5) $("fresh").after(h("div", { class: "alert" }, "This page has not been rebuilt for over five days, so the automatic update may have stopped."));
 const shown = (key, v) => v == null ? "\u2013" : ["accruals", "receivables_gap"].includes(key) ? pct(v) : num(v, key === "piotroski_f" ? 0 : 2);
 function render(r) {
   const flags = r.measures.filter(m => m.flag).length, done = r.measures.filter(m => m.value != null).length;
