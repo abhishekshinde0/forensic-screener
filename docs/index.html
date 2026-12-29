@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forensic screener</title>
+<meta name="description" content="Six published earnings-quality checks on a company's accounts. Try it on your own figures.">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main>
+  <h1>Is the profit backed by cash?</h1>
+  <p>Six published checks on a company's annual accounts. A flag is a reason to ask a question, not a finding of wrongdoing.</p>
+  <p class="note" id="fresh"></p>
+  <section class="card">
+    <h2>Screen a company</h2>
+    <p class="note">Fill the template with two or more years of figures from an annual report, then upload it. Leave a figure blank if it is not disclosed. Not for banks, lenders or insurers.</p>
+    <div class="row"><button type="button" id="blank">Get a blank template</button><button type="button" id="filled">Get the sample company's file</button><label id="year-box" hidden>Year <select id="year"></select></label></div>
+    <div id="drop"></div><div id="say" role="status"></div>
+  </section>
+  <div id="result"></div>
+  <footer>Built by <a href="https://github.com/abhishekshinde0">Abhishek Shinde</a> with AI coding assistance (Claude). <a href="https://github.com/abhishekshinde0/forensic-screener">Code</a>, including an AI memo that is not allowed to type a number, and <a href="https://github.com/abhishekshinde0/forensic-screener/blob/main/docs/METHOD.md">methods</a>. The sample company is invented. Group figures: Yahoo Finance. Not investment advice.</footer>
+</main>
+<script src="page.js"></script><script src="data.js"></script>
+<script>
+"use strict";
+const D = window.DATA, G = D.group; let mine = null;
+const groupText = `${G.companies} large Indian companies`;
+const built = new Date(D.built);
+$("fresh").textContent = `Comparison group: ${groupText}, using their latest annual accounts. Rebuilt ${built.toLocaleDateString("en-GB", { dateStyle: "medium" })}.`;
+if (Date.now() - built > 16 * 864e5) $("fresh").after(h("div", { class: "alert" }, "This page has not been rebuilt for over two weeks, so the automatic update may have stopped."));
+const shown = (key, v) => v == null ? "\u2013" : ["accruals", "receivables_gap"].includes(key) ? pct(v) : num(v, key === "piotroski_f" ? 0 : 2);
+function render(r) {
+  const flags = r.measures.filter(m => m.flag).length, done = r.measures.filter(m => m.value != null).length;
+  const word = m => m.flag == null ? mark("NONE", "Not computed") : m.flag ? mark("CONCERN", "Flag") : mark("PASS", "No flag");
+  const bars = h("div", { class: "chart" }), g = Object.fromEntries(G.measures.map(m => [m.key, m]));
+  $("result").replaceChildren(
+    h("div", { class: "card" }, h("span", { class: "quiet" }, `${r.name}, year ended ${r.year}`), h("div", { class: "verdict" }, `${flags} of ${done} raise a flag`),
+      table(["Result", "Check", "Value", "Group median", "Group flagged", "Reading"], r.measures.map(m => [word(m), m.label, shown(m.key, m.value), shown(m.key, g[m.key].median), g[m.key].count ? pct(g[m.key].flagged / g[m.key].count, 0) : "\u2013", m.reading]), [2, 3, 4]),
+      h("p", { class: "note", style: "margin-top:10px" }, `Group: ${groupText} outside finance. Companies are not named, because a flag beside a name can read as an accusation.`)),
+    h("div", { class: "two" },
+      h("div", { class: "card" }, h("h2", {}, "What to ask"), h("pre", {}, r.memo)),
+      h("div", { class: "card" }, h("h2", {}, "Profit against cash"), legend([{ name: "Net profit", color: "var(--s1)" }, { name: "Operating cash flow", color: "var(--s2)" }], true), bars, h("p", { class: "note" }, "In the currency and units of the file."))),
+    h("div", { class: "card" }, h("details", {}, h("summary", {}, "Figures used"), table(["Line item", ...r.table.years.map(String)], r.table.rows.map(([k, ...v]) => [k.replace(/_/g, " "), ...v.map(x => x == null ? "blank" : x.toLocaleString("en", { maximumFractionDigits: 2 }))]), r.table.years.map((_, i) => i + 1)))));
+  const row = k => r.table.rows.find(x => x[0] === k).slice(1), pair = [row("net_income"), row("cfo")], keep = r.table.years.map((_, i) => i).filter(i => pair.every(p => p[i] != null));
+  if (keep.length) barChart(bars, { names: keep.map(i => r.table.years[i]), label: "Net profit and operating cash flow by year", fmt: v => v.toLocaleString("en", { notation: Math.abs(v) >= 1e4 ? "compact" : "standard", maximumFractionDigits: 1 }),
+    series: [{ name: "Net profit", color: "var(--s1)", values: keep.map(i => pair[0][i]) }, { name: "Operating cash flow", color: "var(--s2)", values: keep.map(i => pair[1][i]) }] });
+  else bars.replaceChildren("Net profit or cash flow is blank.");
+}
+const say = (t, bad) => $("say").replaceChildren(h("div", { class: "alert" + (bad ? " bad" : "") }, t));
+async function run(year) {
+  if (!mine) return; $("result").style.opacity = .4;
+  try {
+    const r = await callPython({ sources: D.sources, packages: ["pandas"], say, module: "forensic_screener.web", fn: "from_upload", args: { text: mine.text, name: mine.name.replace(/\.csv$/i, ""), year: year || null } });
+    render(r); $("year").replaceChildren(...r.years.slice().reverse().map(y => h("option", { value: y, selected: y === r.year }, String(y)))); $("year-box").hidden = false;
+    say("Below is your file. It stayed in this browser tab and disappears when you close it.");
+  } catch (e) { say(e.message, true); }
+  $("result").style.opacity = 1;
+}
+$("drop").append(filePicker((text, name) => { mine = { text, name }; run(); }, "Your file is not uploaded anywhere. The checks run inside your browser."));
+$("year").onchange = () => run(Number($("year").value));
+$("filled").onclick = () => saveText("sample_company.csv", D.sample_csv);
+$("blank").onclick = () => { const y = new Date().getFullYear(); saveText("accounts_template.csv", [`line_item,${y - 2},${y - 1},${y}`, ...D.sample.table.rows.map(r => r[0] + ",,,")].join("\n")); };
+render(D.sample);
+</script>
+</body>
+</html>

@@ -2,6 +2,8 @@
 
 Reads a listed company's annual accounts, runs six published earnings-quality checks, and writes a short memo on what to question. Claude can write the memo, but it is not allowed to type a number.
 
+**[Open the live page](https://abhishekshinde0.github.io/forensic-screener/)** to screen your own figures from a CSV and compare them with a group of large Indian companies. Your file is processed inside your browser and is not sent anywhere. The AI memo is not part of the page.
+
 ```
 $ forensic-screener --csv examples/sample_company.csv --name "Sample company"
 
