@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forensic-screener"
+version = "0.1.0"
+description = "Earnings-quality screen for listed companies, with an AI memo that cannot invent a number"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["pandas>=2.2"]
+
+[project.optional-dependencies]
+live = ["yfinance>=1.0"]
+ai = ["anthropic>=0.115"]
+app = ["streamlit>=1.40", "yfinance>=1.0"]
+dev = ["pytest>=8", "streamlit>=1.40"]
+
+[project.scripts]
+forensic-screener = "forensic_screener.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
