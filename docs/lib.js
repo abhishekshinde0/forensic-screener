@@ -16,7 +16,7 @@ const $ = id => document.getElementById(id);
 const pct = (v, d = 1) => (v * 100).toFixed(d).replace(/^-/, "\u2212") + "%";
 const num = (v, d = 2) => v.toFixed(d).replace(/^-/, "\u2212");
 const nice = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const MARKS = { CLEAN: ["good", "\u2713"], PASS: ["good", "\u2713"], QUALIFIED: ["warn", "!"], CONCERN: ["warn", "!"], ADVERSE: ["bad", "\u2715"], FAIL: ["bad", "\u2715"] };
+const MARKS = { BETTER: ["good", "\u2713"], WORSE: ["bad", "\u2715"], PASS: ["good", "\u2713"], QUALIFIED: ["warn", "!"], CONCERN: ["warn", "!"], ADVERSE: ["bad", "\u2715"], FAIL: ["bad", "\u2715"] };
 function mark(word, shown) { const [c, i] = MARKS[word] || ["", "\u2013"]; return h("span", { class: "mark " + c, "data-i": i }, shown || word); }
 function table(heads, rows, numeric = []) {
   return h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, heads.map((x, i) => h("th", { class: numeric.includes(i) && "n" }, x)))),
@@ -34,18 +34,20 @@ function tip(box, x, w, title, rows) {
 }
 const drawn = new Map();
 new ResizeObserver(() => { for (const [el, f] of drawn) if (el.isConnected && el.clientWidth !== el._w) f(); }).observe(document.documentElement);
-function draw(el, f) { drawn.set(el, f); f(); }
+function draw(el, f) { const safe = () => { if (el.clientWidth >= 120) f(); }; drawn.set(el, safe); safe(); }
 
 // options: dates, series [{name,color,values}], fmt, log, area
 function lineChart(el, o) {
   draw(el, () => {
-    const w = el._w = el.clientWidth || 600, H = o.height || 270, L = 56, R = 12, T = 8, B = 26;
+    const w = el._w = el.clientWidth || 600, H = o.height || 270, L = 52, R = 12, T = 8, B = 26;
     const all = o.series.flatMap(s => s.values), t = o.log ? Math.log : x => x;
     let lo = Math.min(...all), hi = Math.max(...all); if (hi === lo) hi = lo + 1; if (o.zeroTop) hi = 0;
     const X = i => L + i / Math.max(1, o.dates.length - 1) * (w - L - R), Y = v => T + (t(hi) - t(v)) / (t(hi) - t(lo)) * (H - T - B);
     let marks = ticks(lo, hi, 4);
     if (o.log && hi / lo > 3) { marks = []; for (let p = 10 ** Math.floor(Math.log10(lo)); p <= hi; p *= 10) for (const m of hi / lo > 60 ? [1, 3] : [1, 2, 5]) if (m * p >= lo && m * p <= hi) marks.push(m * p); }
     const svg = h("svg", { height: H, viewBox: `0 0 ${w} ${H}`, role: "img", "aria-label": o.label, tabindex: 0 });
+    const place = d => { let a = 0, b = o.dates.length - 1; while (a < b) { const m = a + b >> 1; o.dates[m] < d ? a = m + 1 : b = m; } return X(a); };
+    for (const [from, to] of o.bands || []) svg.append(h("rect", { x: place(from), y: T, width: Math.max(0, place(to) - place(from)), height: H - T - B, fill: "var(--band)" }));
     for (const m of marks) svg.append(h("line", { x1: L, x2: w - R, y1: Y(m), y2: Y(m), stroke: "var(--grid)" }), h("text", { x: L - 8, y: Y(m) + 4, "text-anchor": "end" }, o.fmt(m)));
     let prev = -99; const span = new Date(o.dates.at(-1)) - new Date(o.dates[0]);
     o.dates.forEach((d, i) => { if (i && d.slice(0, 4) !== o.dates[i - 1].slice(0, 4) && X(i) - prev > 52 && X(i) < w - 30) { prev = X(i); svg.append(h("text", { x: X(i), y: H - 6, "text-anchor": "middle" }, d.slice(0, 4))); } });
@@ -55,6 +57,11 @@ function lineChart(el, o) {
       const line = s.values.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join("");
       if (o.area) svg.append(h("path", { d: `${line}L${X(s.values.length - 1)} ${Y(0)}L${X(0)} ${Y(0)}Z`, fill: s.color, opacity: .1 }));
       svg.append(h("path", { d: line, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    }
+    if (o.mark) { // a labelled vertical line at a date
+      const i = o.dates.findIndex(d => d >= o.mark.date);
+      if (i > 0) svg.append(h("line", { x1: X(i), x2: X(i), y1: T, y2: H - B, stroke: "var(--ink2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }),
+        h("text", { x: X(i) + (X(i) > w * .7 ? -6 : 6), y: T + 11, "text-anchor": X(i) > w * .7 ? "end" : "start" }, o.mark.text));
     }
     const hair = h("line", { y1: T, y2: H - B, stroke: "var(--axis)", visibility: "hidden" }); svg.append(hair);
     let at = o.dates.length - 1;
@@ -89,9 +96,9 @@ function barChart(el, o) {
 }
 // A drop area and button. The file is read here, in the page, and sent nowhere.
 function filePicker(onText, note) {
-  const input = h("input", { type: "file", accept: ".csv,text/csv", hidden: true, onchange: () => { take(input.files[0]); input.value = ""; } }), name = h("span", { class: "quiet" }, "or drop a CSV here");
-  const take = async f => { if (!f) return; if (f.size > 20e6) { name.textContent = "That file is over 20 MB. Please use a smaller one."; return; } name.textContent = f.name; onText(await f.text(), f.name); };
-  const box = h("div", { class: "drop" }, h("div", { class: "row", style: "align-items:center" }, h("button", { type: "button", class: "main", onclick: () => input.click() }, "Upload CSV"), name, input), note && h("p", { class: "note", style: "margin:10px 0 0" }, note));
+  const input = h("input", { type: "file", accept: ".csv,text/csv", hidden: true, onchange: () => { take(input.files[0]); input.value = ""; } }), name = h("span", { class: "quiet" }, "or drag and drop a CSV file");
+  const take = async f => { if (!f) return; if (f.size > 20e6) { name.textContent = "The file exceeds the 20 MB limit."; return; } name.textContent = f.name; onText(await f.text(), f.name); };
+  const box = h("div", { class: "drop" }, h("div", { class: "row", style: "align-items:center" }, h("button", { type: "button", class: "main", onclick: () => input.click() }, "Select file"), name, input), note && h("p", { class: "note", style: "margin:10px 0 0" }, note));
   box.addEventListener("dragover", e => { e.preventDefault(); box.classList.add("over"); }); box.addEventListener("dragleave", () => box.classList.remove("over"));
   box.addEventListener("drop", e => { e.preventDefault(); box.classList.remove("over"); take(e.dataTransfer.files[0]); });
   return box;
@@ -103,8 +110,8 @@ let engine;
 // The project's Python files travel inside data.js, so uploads run the same code as the repository.
 function startPython(sources, packages, say) {
   return engine ??= (async () => {
-    say("Starting Python in your browser. The first time takes up to a minute.");
-    await new Promise((ok, no) => document.head.append(h("script", { src: PYODIDE + "pyodide.js", onload: ok, onerror: () => no(new Error("Could not load Python. Check the internet connection.")) })));
+    say("Loading the calculation engine...");
+    await new Promise((ok, no) => document.head.append(h("script", { src: PYODIDE + "pyodide.js", onload: ok, onerror: () => no(new Error("The calculation engine could not be loaded. Check the connection and try again.")) })));
     const py = await loadPyodide({ indexURL: PYODIDE });
     await py.loadPackage(packages);
     for (const [path, text] of Object.entries(sources)) { py.FS.mkdirTree("/app/" + path.split("/").slice(0, -1).join("/")); py.FS.writeFile("/app/" + path, text); }
@@ -114,30 +121,9 @@ function startPython(sources, packages, say) {
 }
 async function callPython(o) { // {sources, packages, say, module, fn, args}
   const py = await startPython(o.sources, o.packages, o.say);
-  o.say("Working on your file."); await new Promise(r => setTimeout(r, 30));
+  o.say("Processing the file..."); await new Promise(r => setTimeout(r, 30));
   py.globals.set("ARGS", JSON.stringify(o.args));
   try { return JSON.parse(py.runPython(`import ${o.module} as M\njson.dumps(M.${o.fn}(**json.loads(ARGS)), allow_nan=False)`)); }
   catch (e) { throw new Error(String(e.message).trim().split("\n").at(-1).replace(/^\w+(Error|Exception): /, "")); }
 }
-function freshness(el, built, dataTo, every) {
-  const days = Math.floor((Date.now() - new Date(built)) / 864e5);
-  el.replaceChildren(`Data to ${nice(dataTo)}. Rebuilt ${new Date(built).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} your time${every ? "; this happens " + every : ""}.`);
-  if (days > 5) el.after(h("div", { class: "alert" }, `This page has not been rebuilt for ${days} days, so the automatic update may have stopped.`));
-}
-// Everything about one audited backtest. Used by the public page and the private dashboard.
-function renderAudit(el, r, title) {
-  const S = [{ key: "strategy", name: "Strategy, after costs", color: "var(--s1)" }, { key: "hold", name: "Buy and hold", color: "var(--s2)" }], of = part => S.map(s => ({ ...s, values: r[part][s.key] }));
-  const c1 = h("div", { class: "chart" }), c2 = h("div", { class: "chart" }), c3 = h("div", { class: "chart" }), a = r.stats.strategy, b = r.stats.hold;
-  const years = S.map(s => ({ ...s, values: r.years.map(y => y[s.key]) })), log = Math.min(...r.curve.strategy, ...r.curve.hold) > .5;
-  el.replaceChildren(
-    h("div", { class: "card" }, h("span", { class: "quiet" }, `${title}. ${nice(r.from)} to ${nice(r.to)}, ${r.cost_bps} bps cost per trade side`), h("div", { class: "verdict" }, mark(r.opinion)), h("p", {}, r.basis[0].toUpperCase() + r.basis.slice(1) + "."),
-      table(["", "Return a year", "Sharpe", "Worst fall", "Time invested"], [["Strategy, after costs", pct(a.return), num(a.sharpe), pct(a.fall), pct(a.time_in, 0)], ["Buy and hold", pct(b.return), num(b.sharpe), pct(b.fall), "100%"]], [1, 2, 3, 4])),
-    h("div", { class: "card" }, h("h2", {}, "What each test found"), table(["Result", "Test", "Evidence"], r.findings.map(f => [mark(f.result, f.result[0] + f.result.slice(1).toLowerCase()), f.test, f.evidence]))),
-    h("div", { class: "card" }, h("h2", {}, "Growth of 100"), legend(S), c1),
-    h("div", { class: "two" }, h("div", { class: "card" }, h("h2", {}, "Fall from the previous peak"), legend(S), c2), h("div", { class: "card" }, h("h2", {}, "Return by calendar year"), legend(S, true), c3,
-      h("details", {}, h("summary", {}, "Show as a table"), table(["Year", "Strategy", "Buy and hold"], r.years.map(y => [String(y.year), pct(y.strategy), pct(y.hold)]), [1, 2])))),
-    h("div", { class: "card" }, h("h2", {}, "How much cost can it bear?"), h("p", { class: "note" }, "Return a year if each trade side costs this much. 100 bps is 1%."), table(r.costs.map(c => c.bps + " bps"), [r.costs.map(c => pct(c.return))], r.costs.map((_, i) => i))));
-  lineChart(c1, { dates: r.dates, series: of("curve"), log, label: "Growth of 100", fmt: (v, f) => v >= 1000 ? Math.round(v).toLocaleString("en") : num(v, f ? 1 : v < 5 ? 1 : 0) });
-  lineChart(c2, { dates: r.dates, series: of("fall"), zeroTop: true, area: true, height: 230, label: "Fall from peak", fmt: (v, f) => pct(v, f ? 1 : 0) });
-  barChart(c3, { names: r.years.map(y => y.year), series: years, label: "Return by year", fmt: (v, f) => pct(v, f ? 1 : 0) });
-}
+function loadScript(src) { return new Promise((ok, no) => document.head.append(h("script", { src, onload: ok, onerror: () => no(new Error("The results could not be loaded. Check the connection and try again.")) }))); }

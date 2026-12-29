@@ -63,7 +63,7 @@ def test_missing_figure_is_reported_not_defaulted(table):
     table.loc["sga", 2025] = None
     m = by_key(table)["beneish_m"]
     assert m.value is None and m.flag is None
-    assert "sga not disclosed for 2025" in m.reading
+    assert "SG&A not disclosed for 2025" in m.reading
 
 
 def test_loss_year_has_no_cash_conversion(table):

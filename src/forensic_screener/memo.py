@@ -61,11 +61,11 @@ def template_memo(company: str, year: int, measures: list[Measure]) -> str:
     flagged = [m for m in measures if m.flag]
     blank = [m for m in measures if m.value is None]
     done = len(measures) - len(blank)
-    lines = [f"{company}, {year}: {len(flagged)} of {done} computed measures raise a flag."]
-    lines += [f"- {m.label}: {m.shown} ({m.reading})." for m in flagged]
+    lines = [f"{company}, {year}: {len(flagged)} of {done} computed measures were flagged."]
+    lines += [f"- {m.label}: {m.shown}. {m.reading}." for m in flagged]
     if blank:
-        lines.append("Not computed: " + "; ".join(f"{m.label} ({m.reading})" for m in blank) + ".")
-    lines.append("A flag is a reason to ask a question. It is not a finding of misstatement.")
+        lines.append("The following measures could not be computed: " + "; ".join(f"{m.label} ({m.reading})" for m in blank) + ".")
+    lines.append("A flag indicates an area for further enquiry and is not a finding of misstatement.")
     return "\n".join(lines)
 
 

@@ -13,7 +13,7 @@ def main(argv=None) -> int:
     src.add_argument("--ticker", help="Yahoo Finance ticker, e.g. MARUTI.NS")
     p.add_argument("--name", help="company name to show")
     p.add_argument("--year", type=int, help="year to screen (default: latest)")
-    p.add_argument("--ai", action="store_true", help="have Claude write the memo (needs API access, costs money)")
+    p.add_argument("--ai", action="store_true", help="draft the memo with a language model (requires paid API access)")
     a = p.parse_args(argv)
     try:
         table = from_csv(a.csv) if a.csv else from_yahoo(a.ticker)

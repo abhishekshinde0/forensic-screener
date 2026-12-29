@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "forensic-screener"
 version = "0.1.0"
-description = "Earnings-quality screen for listed companies, with an AI memo that cannot invent a number"
+description = "Earnings-quality screening of listed companies using six established measures"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["pandas>=2.2"]

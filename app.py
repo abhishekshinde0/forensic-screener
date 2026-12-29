@@ -1,4 +1,4 @@
-"""Browser demo: streamlit run app.py"""
+"""Browser version: streamlit run app.py"""
 
 import sys
 from pathlib import Path
@@ -15,7 +15,7 @@ from forensic_screener.metrics import screen  # noqa: E402
 
 st.set_page_config(page_title="Forensic screener")
 st.title("Forensic screener")
-st.write("Six published earnings-quality checks on a company's annual accounts. A flag is a reason to ask a question, not a finding.")
+st.write("Earnings-quality screening of annual financial statements using six established measures. A flag indicates an area for further enquiry and is not a finding of misstatement.")
 
 
 @st.cache_data(ttl=86400, show_spinner="Fetching statements")
@@ -23,7 +23,7 @@ def fetch(ticker):
     return from_yahoo(ticker)
 
 
-source = st.radio("Accounts", ["Sample company (invented)", "Listed company", "Upload CSV"], horizontal=True)
+source = st.radio("Accounts", ["Sample company (illustrative)", "Listed company", "Upload CSV"], horizontal=True)
 name, table = None, None
 try:
     if source.startswith("Sample"):
@@ -48,4 +48,4 @@ try:
         with st.expander("Figures used"):
             st.dataframe(table)
 except Exception as e:  # shown to the visitor instead of a stack trace
-    st.error(f"Could not screen this company: {e}")
+    st.error(f"The company could not be screened. {e}")

@@ -37,13 +37,13 @@ YAHOO = {
 def _check(table: pd.DataFrame) -> pd.DataFrame:
     missing = [f for f in FIELDS if f not in table.index]
     if missing:
-        raise ValueError(f"Missing line items: {', '.join(missing)}. Use a blank value if a figure is not disclosed.")
+        raise ValueError(f"Missing line items: {', '.join(missing)}. Leave the value blank if a figure is not disclosed.")
     if table.shape[1] < 2:
-        raise ValueError("Need at least two years of figures.")
+        raise ValueError("At least two years of figures are required.")
     table = table.loc[FIELDS].astype(float)
     table.columns = [int(c) for c in table.columns]
     if table.columns.duplicated().any():
-        raise ValueError("The same year appears twice.")
+        raise ValueError("The file contains duplicate years.")
     return table.sort_index(axis=1)
 
 
